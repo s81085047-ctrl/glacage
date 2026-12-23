@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Glaçage Studio</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    :root {
+      --bg: #F6EFE6;
+      --card: rgba(255, 255, 255, 0.92);
+      --text: #3B2820;
+      --muted: #8C7368;
+      --accent: #E86A92;
+      --pistachio: #88B04B;
+      --choco: #4A2C2A;
+      --gold: #D4AF37;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image: radial-gradient(#DFD1C1 1px, transparent 1px);
+      background-size: 18px 18px;
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header { width: 100%; max-width: 440px; padding: 12px 14px 6px; text-align: center; }
+    .title { font-size: 17px; font-weight: 800; letter-spacing: 0.6px; margin: 0 0 8px; color: var(--choco); }
+    .steps { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; }
+    .step-pill { padding: 4px 9px; border-radius: 14px; font-size: 11px; font-weight: 700; background: rgba(59, 40, 32, 0.08); color: var(--muted); transition: all 0.25s ease; }
+    .step-pill.active { background: var(--choco); color: #FFF; box-shadow: 0 3px 10px rgba(74, 44, 42, 0.25); }
+    .step-pill.done { background: var(--pistachio); color: #FFF; }
+    main { position: relative; width: 100%; max-width: 440px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px; }
+    canvas { border-radius: 28px; background: var(--card); box-shadow: 0 14px 34px rgba(74, 44, 42, 0.12), inset 0 0 0 1.5px rgba(255, 255, 255, 0.95); touch-action: none; }
+    .bar-wrap { width: 310px; margin-top: 12px; text-align: center; }
+    .bar-bg { position: relative; width: 100%; height: 20px; background: rgba(59, 40, 32, 0.1); border-radius: 12px; overflow: hidden; }
+    .bar-target { position: absolute; left: 60%; width: 16%; height: 100%; background: rgba(136, 176, 75, 0.45); border-left: 2px solid var(--pistachio); border-right: 2px solid var(--pistachio); }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #E86A92, #D9534F); border-radius: 12px; }
+    .bar-label { font-size: 14px; font-weight: 700; margin-top: 5px; color: var(--choco); }
+    footer { width: 100%; max-width: 440px; padding: 8px 20px 20px; text-align: center; }
+    .hint { font-size: 13.5px; font-weight: 600; color: var(--muted); margin-bottom: 10px; min-height: 20px; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 18px; font-size: 15px; font-weight: 700; cursor: pointer; background: var(--choco); color: #FFF; box-shadow: 0 6px 18px rgba(74, 44, 42, 0.25); transition: transform 0.1s ease; }
+    .btn:active { transform: scale(0.97); }
+    .btn-accent { background: linear-gradient(135deg, #E86A92, #D45079); box-shadow: 0 6px 18px rgba(232, 106, 146, 0.35); }
+    .result-overlay { position: absolute; inset: 12px; background: rgba(255, 249, 242, 0.97); backdrop-filter: blur(10px); border-radius: 28px; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; box-shadow: 0 16px 40px rgba(74, 44, 42, 0.18); z-index: 10; }
+    .badge { background: #FFF; border: 1px solid rgba(212, 175, 55, 0.5); color: var(--gold); padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 8px; }
+    .result-title { font-size: 21px; font-weight: 800; margin: 0 0 10px; color: var(--choco); }
+    .stats-box { width: 100%; background: #FFF; border-radius: 18px; padding: 12px 14px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.5; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+    .stat-row { display: flex; justify-content: space-between; border-bottom: 1px dashed #EEE; padding: 4px 0; }
+    .stat-row:last-child { border: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">✨ GLAÇAGE STUDIO</div>
+    <div class="steps">
+      <div class="step-pill active" id="pill-1">1. Мусс</div>
+      <div class="step-pill" id="pill-2">2. Темпер</div>
+      <div class="step-pill" id="pill-3">3. Глазурь</div>
+      <div class="step-pill" id="pill-4">4. Бортик</div>
+      <div class="step-pill" id="pill-5">5. Декор</div>
+    </div>
+  </header>
+
+  <main>
+    <canvas id="gameCanvas" width="330" height="330"></canvas>
+    <div class="bar-wrap" id="barWrap">
+      <div class="bar-bg">
+        <div class="bar-target" id="barTarget"></div>
+        <div class="bar-fill" id="barFill"></div>
+      </div>
+      <div class="bar-label" id="barLabel">Плотность мусса: 0%</div>
+    </div>
+
+    <div class="result-overlay" id="resultCard">
+      <div class="badge">АВТОРСКИЙ ПАСПОРТ</div>
+      <h2 class="result-title" id="cakeName">Спецвыпуск «ДЭЯ»</h2>
+      <div class="stats-box" id="statsBox"></div>
+      <button class="btn btn-accent" id="shareBtn" style="margin-bottom: 8px;">Поделиться результатом 📤</button>
+      <button class="btn" id="restartBtn" style="background: rgba(59, 40, 32, 0.09); color: var(--choco); box-shadow: none;">Собрать еще один</button>
+    </div>
+  </main>
+
+  <footer>
+    <div class="hint" id="hintText">Быстро тапай по кнопке, чтобы взбить воздушный мусс!</div>
+    <button class="btn" id="actionBtn">Взбить венчиком 🥣</button>
+  </footer>
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    function haptic(style = 'light') {
+      if (!tg?.HapticFeedback) return;
+      if (['error', 'success', 'warning'].includes(style)) tg.HapticFeedback.notificationOccurred(style);
+      else tg.HapticFeedback.impactOccurred(style);
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+
+    let stage = 1, time = 0, isHolding = false, isDrawing = false, busy = false;
+    let scores = { mousse: 0, temper: 0, glaze: 0, cream: 0, decor: 0 };
+
+    // 1. Мусс
+    let mousseVal = 0, whiskAngle = 0;
+
+    // 2. Темпер (с инерцией)
+    let temp = 24.0, inertia = 0;
+
+    // 3. Глазурь (на время)
+    let glazeStrokes = [], glazePct = 0, glazeTimer = 10.0;
+
+    // 4. Кремовый бортик
+    let creamDots = [], creamPct = 0;
+
+    // 5. Именной декор: Д Э Я
+    const letters = [
+      { char: 'Д', targetX: 135, targetY: 148 },
+      { char: 'Э', targetX: 165, targetY: 144 },
+      { char: 'Я', targetX: 195, targetY: 148 }
+    ];
+    let letterIdx = 0, placedLetters = [], letterAcc = [];
+
+    const actionBtn = document.getElementById('actionBtn');
+    const hintText = document.getElementById('hintText');
+    const barWrap = document.getElementById('barWrap');
+    const barTarget = document.getElementById('barTarget');
+    const barFill = document.getElementById('barFill');
+    const barLabel = document.getElementById('barLabel');
+
+    function setPill(num) {
+      for (let i = 1; i <= 5; i++) {
+        const el = document.getElementById('pill-' + i);
+        el.className = i < num ? 'step-pill done' : (i === num ? 'step-pill active' : 'step-pill');
+      }
+    }
+
+    actionBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (busy) return;
+      if (stage === 1) {
+        mousseVal = Math.min(100, mousseVal + 8.5);
+        whiskAngle = 0.45;
+        haptic('light');
+        if (mousseVal >= 100) {
+          busy = true;
+          scores.mousse = 100;
+          hintText.innerText = 'Идеальная воздушная текстура! ☁️';
+          haptic('success');
+          setTimeout(initStage2, 900);
+        }
+      } else if (stage === 2) {
+        isHolding = true;
+        haptic('medium');
+      } else if (stage === 5) {
+        placeLetter();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (stage === 2 && isHolding && !busy) {
+        isHolding = false;
+        busy = true;
+        inertia = 0.35; // тепловая инерция плиты
+        setTimeout(() => {
+          const diff = Math.abs(temp - 31.5);
+          scores.temper = diff <= 0.5 ? 100 : (diff <= 1.3 ? 85 : 65);
+          hintText.innerText = diff <= 0.5 ? `Точно ${temp.toFixed(1)}°C! Зеркальный темпер ✨` : `Итоговая температура: ${temp.toFixed(1)}°C 👌`;
+          haptic(diff <= 0.5 ? 'success' : 'warning');
+          setTimeout(initStage3, 1000);
+        }, 450);
+      }
+      isDrawing = false;
+    });
+
+    canvas.addEventListener('pointerdown', (e) => { if (!busy && (stage === 3 || stage === 4)) { isDrawing = true; handleDraw(e); } });
+    canvas.addEventListener('pointermove', (e) => { if (!busy && isDrawing && (stage === 3 || stage === 4)) handleDraw(e); });
+
+    function handleDraw(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (W / rect.width);
+      const y = (e.clientY - rect.top) * (H / rect.height);
+      const dist = Math.hypot(x - 165, y - 175);
+
+      if (stage === 3 && dist < 96) {
+        glazeStrokes.push({ x, y, r: 17 + Math.random() * 8, color: glazeStrokes.length % 2 === 0 ? '#E86A92' : '#96C25A', drip: 0 });
+        glazePct = Math.min(100, glazePct + 1.5);
+        if (Math.random() > 0.75) haptic('light');
+        if (glazePct >= 100) {
+          busy = true;
+          scores.glaze = Math.min(100, Math.round(80 + glazeTimer * 2));
+          hintText.innerText = 'Глянец лег ровно без единого пузырька! ✨';
+          haptic('success');
+          setTimeout(initStage4, 900);
+        }
+      } else if (stage === 4 && dist > 48 && dist < 88) {
+        creamDots.push({ x, y });
+        creamPct = Math.min(100, creamPct + 2.2);
+        if (Math.random() > 0.75) haptic('light');
+        if (creamPct >= 100) {
+          busy = true;
+          scores.cream = 96;
+          hintText.innerText = 'Аккуратный кремовый венок готов! 🧁';
+          haptic('success');
+          setTimeout(initStage5, 900);
+        }
+      }
+    }
+
+    function initStage2() {
+      stage = 2; busy = false; setPill(2);
+      barTarget.style.display = 'block';
+      barFill.style.background = 'linear-gradient(90deg, #6B3E26, #D9534F)';
+      actionBtn.innerText = 'Зажать и нагреть шоколад 🔥';
+      hintText.innerText = 'Учитывай инерцию плиты: отпусти чуть раньше 31.5°C!';
+    }
+
+    function initStage3() {
+      stage = 3; busy = false; setPill(3);
+      barTarget.style.display = 'none';
+      barFill.style.background = 'linear-gradient(90deg, #E86A92, #96C25A)';
+      actionBtn.style.display = 'none';
+      hintText.innerText = 'Води пальцем по куполу: залей глазурь за 10 секунд!';
+    }
+
+    function initStage4() {
+      stage = 4; busy = false; setPill(4);
+      hintText.innerText = 'Проведи пальцем по кругу, чтобы выложить кремовый бортик';
+    }
+
+    function initStage5() {
+      stage = 5; busy = false; setPill(5);
+      barWrap.style.display = 'none';
+      actionBtn.style.display = 'block';
+      actionBtn.innerText = 'Уложить букву пинцетом ✨';
+      hintText.innerText = 'Выложи именные золотые буквы на верхушку торта!';
+    }    function placeLetter() {
+      if (letterIdx >= letters.length) return;
+      const item = letters[letterIdx];
+      const swingX = item.targetX + Math.sin(time * 2.3) * 42;
+      const acc = Math.max(60, Math.round(100 - Math.abs(swingX - item.targetX) * 0.9));
+      letterAcc.push(acc);
+      placedLetters.push({ char: item.char, x: swingX, y: item.targetY });
+      haptic(acc > 85 ? 'success' : 'medium');
+      letterIdx++;
+      if (letterIdx >= letters.length) {
+        busy = true;
+        actionBtn.style.display = 'none';
+        scores.decor = Math.round(letterAcc.reduce((a, b) => a + b, 0) / letterAcc.length);
+        hintText.innerText = 'Авторский торт полностью собран! 🎉';
+        setTimeout(showFinal, 900);
+      }
+    }
+
+    function showFinal() {
+      const total = Math.round((scores.mousse + scores.temper + scores.glaze + scores.cream + scores.decor) / 5);
+      const rank = total >= 92 ? 'Шеф-кондитер уровня Бог' : 'Мастер идеального глянца';
+      document.getElementById('statsBox').innerHTML = `
+        <div class="stat-row"><span>Воздушность мусса:</span><b>${scores.mousse}%</b></div>
+        <div class="stat-row"><span>Темперирование:</span><b>${scores.temper}%</b></div>
+        <div class="stat-row"><span>Зеркальная глазурь:</span><b>${scores.glaze}%</b></div>
+        <div class="stat-row"><span>Кремовый бортик:</span><b>${scores.cream}%</b></div>
+        <div class="stat-row"><span>Именной декор «ДЭЯ»:</span><b>${scores.decor}%</b></div>
+        <div class="stat-row" style="margin-top:6px; color:#E86A92;"><span>Вердикт:</span><b>${rank}</b></div>
+      `;
+      document.getElementById('resultCard').style.display = 'flex';
+      haptic('success');
+
+      document.getElementById('shareBtn').onclick = () => {
+        const text = `Я собрал(а) авторский торт в Glaçage Studio на ${total}% идеальности! 🎂✨ Попробуешь повторить?`;
+        if (tg) tg.openTelegramLink(`https://t.me{encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`);
+        else alert(text);
+      };
+    }
+
+    document.getElementById('restartBtn').onclick = () => {
+      stage = 1; busy = false; mousseVal = 0; temp = 24.0; inertia = 0;
+      glazeStrokes = []; glazePct = 0; glazeTimer = 10.0; creamDots = []; creamPct = 0;
+      letterIdx = 0; placedLetters = []; letterAcc = [];
+      setPill(1);
+      document.getElementById('resultCard').style.display = 'none';
+      barWrap.style.display = 'block'; barTarget.style.display = 'none';
+      actionBtn.style.display = 'block'; actionBtn.innerText = 'Взбить венчиком 🥣';
+      hintText.innerText = 'Быстро тапай по кнопке, чтобы взбить воздушный мусс!';
+    };
+
+    function drawKitchenBg() {
+      ctx.fillStyle = '#FAF6F0';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(180, 165, 150, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 60); ctx.bezierCurveTo(110, 40, 210, 95, W, 70); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 275); ctx.bezierCurveTo(130, 295, 220, 250, W, 285); ctx.stroke();
+
+      ctx.save();
+      ctx.translate(48, 42); ctx.rotate(-0.45);
+      ctx.fillStyle = '#D4A373'; ctx.beginPath(); ctx.roundRect(-28, -8, 56, 16, 6); ctx.fill();
+      ctx.fillStyle = '#A97142'; ctx.fillRect(-38, -4, 10, 8); ctx.fillRect(28, -4, 10, 8);
+      ctx.restore();
+
+      ctx.fillStyle = '#EAE0D5'; ctx.beginPath(); ctx.arc(282, 46, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#D92B5A';
+      ctx.beginPath(); ctx.arc(277, 43, 6, 0, Math.PI * 2); ctx.arc(288, 45, 6, 0, Math.PI * 2); ctx.arc(282, 52, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#589A48'; ctx.beginPath(); ctx.ellipse(273, 35, 7, 4, -0.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawFace(x, y, happy) {
+      ctx.save();
+      ctx.fillStyle = '#3B2820';
+      ctx.beginPath(); ctx.arc(x - 20, y, 3.8, 0, Math.PI * 2); ctx.arc(x + 20, y, 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FFF';
+      ctx.beginPath(); ctx.arc(x - 21.5, y - 1.5, 1.4, 0, Math.PI * 2); ctx.arc(x + 18.5, y - 1.5, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(232, 106, 146, 0.45)';
+      ctx.beginPath(); ctx.ellipse(x - 30, y + 6, 6.5, 3.8, 0, 0, Math.PI * 2); ctx.ellipse(x + 30, y + 6, 6.5, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3B2820'; ctx.lineWidth = 2.3; ctx.lineCap = 'round'; ctx.beginPath();
+      if (happy) ctx.arc(x, y + 4, 6.5, 0.1 * Math.PI, 0.9 * Math.PI);
+      else { ctx.moveTo(x - 5, y + 7); ctx.lineTo(x + 5, y + 7); }
+      ctx.stroke(); ctx.restore();
+    }
+
+    function drawGoldLetter(char, x, y) {
+      ctx.save();
+      ctx.font = '900 22px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#4A2C2A';
+      ctx.fillText(char, x + 1.5, y + 2);
+      ctx.fillStyle = '#F2C94C';
+      ctx.fillText(char, x, y);
+      ctx.strokeStyle = '#B8860B';
+      ctx.lineWidth = 0.8;
+      ctx.strokeText(char, x, y);
+      ctx.restore();
+    }
+
+    function loop() {
+      time += 0.025;
+      drawKitchenBg();
+
+      if (stage === 1) {
+        if (!busy) mousseVal = Math.max(0, mousseVal - 0.18);
+        whiskAngle *= 0.85;
+        barFill.style.width = `${mousseVal}%`;
+        barLabel.innerText = `Плотность мусса: ${Math.round(mousseVal)}%`;
+
+        ctx.fillStyle = '#E6D8C8'; ctx.beginPath(); ctx.arc(165, 185, 102, 0, Math.PI); ctx.fill();
+        ctx.fillStyle = '#F7A8B8'; ctx.beginPath(); ctx.ellipse(165, 185, 94, 32, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.translate(165 + Math.sin(time * 8) * (whiskAngle * 35), 145); ctx.rotate(Math.sin(time * 12) * whiskAngle);
+        ctx.fillStyle = '#8C7368'; ctx.fillRect(-4, -55, 8, 45);
+        ctx.strokeStyle = '#A0A0A0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 8, 14, 22, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        drawFace(165, 184, mousseVal > 75);
+
+      } else if (stage === 2) {
+        if (isHolding && !busy) { temp = Math.min(36.0, temp + 0.08); if (Math.random() > 0.85) haptic('light'); }
+        if (inertia > 0) { temp += 0.015; inertia -= 0.015; }
+        barFill.style.width = `${Math.min(100, Math.max(0, ((temp - 24.0) / 12.0) * 100))}%`;
+        barLabel.innerText = `${temp.toFixed(1)}°C (Цель: 31.5°C)`;
+
+        ctx.fillStyle = '#E6D8C8'; ctx.beginPath(); ctx.arc(165, 185, 102, 0, Math.PI); ctx.fill();
+        ctx.fillStyle = '#4A2C2A'; ctx.beginPath(); ctx.ellipse(165, 185, 94, 32, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#7B4B3A'; ctx.lineWidth = 5; ctx.beginPath();
+        const swirl = isHolding ? time * 4 : time * 0.5;
+        ctx.arc(165, 185, 52, swirl, swirl + 2.2); ctx.stroke();
+        drawFace(165, 184, Math.abs(temp - 31.5) <= 0.7);
+
+      } else {
+        if (stage === 3 && !busy) {
+          glazeTimer = Math.max(0, glazeTimer - 0.016);
+          barFill.style.width = `${glazePct}%`;
+          barLabel.innerText = `Покрытие: ${Math.round(glazePct)}% • Осталось: ${glazeTimer.toFixed(1)}с`;
+          if (glazeTimer <= 0) glazeTimer = 10.0;
+        } else if (stage === 4 && !busy) {
+          barFill.style.width = `${creamPct}%`;
+          barLabel.innerText = `Кремовый бортик: ${Math.round(creamPct)}%`;
+        }
+
+        ctx.fillStyle = '#E8D5B7'; ctx.beginPath(); ctx.ellipse(165, 250, 122, 30, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.save(); ctx.beginPath(); ctx.arc(165, 190, 94, Math.PI, 0); ctx.bezierCurveTo(259, 240, 71, 240, 71, 190); ctx.closePath();
+        ctx.fillStyle = '#FFFDF9'; ctx.fill(); ctx.clip();
+
+        for (let s of glazeStrokes) { if (s.drip < 22) s.drip += 0.14; ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y + s.drip * 0.35, s.r, 0, Math.PI * 2); ctx.fill(); }
+        if (glazePct >= 100) {
+          const grad = ctx.createLinearGradient(75, 95, 245, 235);
+          grad.addColorStop(0, 'rgba(232, 106, 146, 0.88)'); grad.addColorStop(0.5, 'rgba(255, 192, 203, 0.78)'); grad.addColorStop(1, 'rgba(136, 176, 75, 0.88)');
+          ctx.fillStyle = grad; ctx.fillRect(65, 85, 200, 175);
+        }
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.48)'; ctx.beginPath(); ctx.ellipse(130 + Math.sin(time) * 3, 132, 30, 11, -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        if (stage === 4 && !busy) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(165, 165, 68, 22, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        }
+        for (let c of creamDots) {
+          ctx.fillStyle = '#FFFDF8'; ctx.beginPath(); ctx.arc(c.x, c.y, 7, 0, Math.PI * 2); ctx.fill();
+        }
+
+        drawFace(165, 196, glazePct >= 100);
+
+        for (let l of placedLetters) drawGoldLetter(l.char, l.x, l.y);
+
+        if (stage === 5 && letterIdx < letters.length) {
+          const item = letters[letterIdx];
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'; ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(item.targetX, item.targetY, 13, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+
+          const swingX = item.targetX + Math.sin(time * 2.3) * 42;
+          ctx.strokeStyle = '#7F8C8D'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(swingX - 4, item.targetY - 46); ctx.lineTo(swingX - 2, item.targetY - 22);
+          ctx.moveTo(swingX + 4, item.targetY - 46); ctx.lineTo(swingX + 2, item.targetY - 22); ctx.stroke();
+          drawGoldLetter(item.char, swingX, item.targetY - 18);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
+
